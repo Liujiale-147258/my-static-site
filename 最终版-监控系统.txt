@@ -1,0 +1,2116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商标续展监控系统 - 提醒权限优化版</title>
+    <!-- 引入Bootstrap5 CSS（CDN） -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入Font Awesome图标（用于状态、按钮） -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@6.4.0/css/all.min.css">
+    <style>
+        /* 自定义样式：适配商标监控场景，对标参考网站视觉 */
+        body {
+            background-color: #f8f9fa;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        .navbar {
+            background-color: #005ea5 !important; /* 政务蓝，贴合专利/商标官方视觉 */
+        }
+        .search-card, .admin-card {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .table-card {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        /* 商标状态样式：四色区分（新增宽展期内状态） */
+        .status-normal { color: #198754; font-weight: 500; } /* 正常（绿色） */
+        .status-warning { color: #ffc107; font-weight: 500; } /* 即将到期（黄色） */
+        .status-extension { color: #fd7e14; font-weight: 500; } /* 宽展期内（橙色）- 新增 */
+        .status-expired { color: #dc3545; font-weight: 500; } /* 已过期（红色）- 宽展期结束后触发 */
+        .countdown-red { color: #dc3545; font-weight: bold; } /* 倒计时小于30天标红 */
+        .page-item.active .page-link {
+            background-color: #005ea5;
+            border-color: #005ea5;
+        }
+        .page-link {
+            color: #005ea5;
+        }
+        /* 【新增】后台管理面板样式 */
+        .admin-mask {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .admin-panel {
+            background: #fff;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 1100px; /* 加宽适配商标类别列 */
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 30px;
+        }
+        .admin-panel .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 24px;
+            color: #666;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+        .admin-panel .close-btn:hover {
+            color: #dc3545;
+        }
+        .admin-table th, .admin-table td {
+            vertical-align: middle;
+        }
+        .admin-opt-btn {
+            padding: 2px 8px;
+            font-size: 12px;
+            margin: 0 2px;
+        }
+        /* 【新增】编辑弹窗样式 */
+        .edit-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .edit-modal-content {
+            background: #fff;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 700px; /* 加宽适配商标类别列 */
+            padding: 25px;
+            position: relative;
+        }
+        .edit-modal .close-modal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 20px;
+            color: #666;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+        .edit-modal .close-modal:hover {
+            color: #dc3545;
+        }
+        /* 【优化】有效期区间展示样式，提升可读性 */
+        .valid-period {
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        /* 【新增】批量操作样式 */
+        .batch-opts {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .batch-del-btn {
+            padding: 4px 12px;
+            font-size: 14px;
+        }
+        /* 【新增】多时段提前提醒弹窗样式 */
+        .remind-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1001;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .remind-modal-content {
+            background: #fff;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 400px;
+            padding: 25px;
+            position: relative;
+        }
+        .remind-modal .close-remind {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 20px;
+            color: #666;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+        .remind-modal .close-remind:hover {
+            color: #dc3545;
+        }
+        .remind-option {
+            margin: 10px 0;
+            cursor: pointer;
+        }
+        .remind-option input {
+            margin-right: 8px;
+        }
+        /* 【优化】提醒状态标识样式 - 基础提醒 */
+        .remind-tag {
+            font-size: 12px;
+            color: #0d6efd;
+            background-color: #e7f1ff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 4px;
+        }
+        /* 【核心新增】提醒日临近强视觉标识 - 醒目区别于普通商标 */
+        .remind-urgent-tag {
+            font-size: 12px;
+            color: #fff;
+            background-color: #dc3545;
+            padding: 3px 8px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 4px;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+        }
+        /* 【核心新增】提醒临近行样式 - 整行浅红底色，快速识别 */
+        .tr-remind-urgent {
+            background-color: #fff5f5 !important;
+        }
+        /* 【核心优化】LOGO展示样式 - 小图缩略居中、大图完整展示、鼠标悬浮放大、居中对齐 */
+        .tm-logo {
+            width: 40px;
+            height: 40px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            object-fit: cover; /* 小图缩略，保证填充容器 */
+            margin: 0 auto;
+            display: block;
+            cursor: zoom-in;
+            transition: all 0.2s ease;
+        }
+        .tm-logo:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 8px rgba(0,94,165,0.3);
+        }
+        /* 【核心优化】LOGO占位样式 - 前台/后台统一尺寸、样式、居中对齐 */
+        .logo-placeholder {
+            width: 40px;
+            height: 40px;
+            border: 1px dashed #ccc;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            background: #f9f9f9;
+        }
+        /* 适配小屏幕表格横向滚动，防止列挤压 */
+        @media (max-width: 768px) {
+            .table-responsive {
+                min-width: 1000px; /* 加宽适配商标类别+宽展日期列 */
+            }
+        }
+        /* 【核心优化】LOGO上传预览样式 - 前台/后台同步，新增边框、阴影、交互，预览图完整展示 */
+        .logo-upload-box {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 5px;
+            flex-wrap: wrap;
+        }
+        .logo-upload-prev {
+            width: 90px;
+            height: 90px;
+            border: 2px solid #e7f1ff;
+            border-radius: 6px;
+            object-fit: contain; /* 预览图完整展示，不拉伸、不裁剪 */
+            background: #f9f9fa; /* 预览图背景，适配透明LOGO */
+            display: none;
+            box-shadow: 0 2px 8px rgba(0,94,165,0.15);
+            cursor: zoom-in;
+        }
+        /* LOGO预览容器：居中+边框+背景，提升视觉体验 */
+        .logo-prev-container {
+            width: 90px;
+            height: 90px;
+            border: 1px dashed #ccc;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f9f9fa;
+            position: relative;
+        }
+        .logo-prev-tip {
+            font-size: 12px;
+            color: #999;
+            text-align: center;
+            line-height: 1.2;
+            padding: 5px;
+        }
+        .logo-upload-btn {
+            padding: 6px 12px;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        .logo-del-btn {
+            padding: 6px 12px;
+            font-size: 14px;
+            display: none;
+            white-space: nowrap;
+        }
+        .logo-tip {
+            font-size: 12px;
+            color: #666;
+            margin-top: 8px;
+            line-height: 1.3;
+        }
+        /* 【优化】排序按钮样式 - 双向上下箭头，简洁醒目 */
+        .sort-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-left: 5px;
+            display: inline-block;
+        }
+        .sort-btn {
+            border: none;
+            background: transparent;
+            color: #005ea5;
+            font-size: 10px;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        .sort-btn:hover {
+            color: #003d7a;
+        }
+        .sort-btn i {
+            font-size: 9px;
+        }
+        /* 宽展日期样式 */
+        .extension-period {
+            font-size: 13px;
+            color: #fd7e14;
+            line-height: 1.4;
+        }
+        /* 【优化】登录页面样式 - 隐藏默认账户，提升安全性 */
+        .login-page {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #005ea5 0%, #003d7a 100%);
+        }
+        .login-card {
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            padding: 40px;
+            width: 100%;
+            max-width: 450px;
+        }
+        .login-card .logo {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .login-card .logo i {
+            font-size: 48px;
+            color: #005ea5;
+            margin-bottom: 15px;
+        }
+        .login-card .logo h3 {
+            color: #333;
+            font-weight: 600;
+        }
+        /* 【新增】用户管理面板样式 */
+        .user-mask {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1002;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .user-panel {
+            background: #fff;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 30px;
+            position: relative;
+        }
+        .user-panel .close-user {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 24px;
+            color: #666;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+        .user-panel .close-user:hover {
+            color: #dc3545;
+        }
+        /* 【新增】新增用户弹窗 */
+        .add-user-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1003;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .add-user-content {
+            background: #fff;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 450px;
+            padding: 25px;
+            position: relative;
+        }
+        .add-user-modal .close-add-user {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 20px;
+            color: #666;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+        .add-user-modal .close-add-user:hover {
+            color: #dc3545;
+        }
+        /* 【新增】用户信息展示样式 */
+        .user-info {
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .user-role {
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #003d7a;
+        }
+        /* 【核心优化】LOGO大图预览弹窗样式 - 完整展示LOGO，不变形、不裁剪 */
+        .logo-preview-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 1004;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            cursor: zoom-out;
+        }
+        .logo-preview-content {
+            max-width: 90%;
+            max-height: 90vh;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(255,255,255,0.2);
+            background: #ffffff; /* 大图预览背景，适配透明LOGO */
+            padding: 15px;
+        }
+        .logo-preview-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 大图完整展示，保持原始比例，不变形、不裁剪 */
+        }
+        .logo-preview-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            font-size: 36px;
+            color: #fff;
+            cursor: pointer;
+            z-index: 1005;
+        }
+        .logo-preview-close:hover {
+            color: #dc3545;
+        }
+        /* 商标类别标签样式 - 仅显示数字 */
+        .tm-type-tag {
+            font-size: 12px;
+            color: #28a745;
+            background-color: #e8f5e9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 4px;
+        }
+        /* 禁用按钮/元素通用样式 */
+        .disabled-opt {
+            cursor: not-allowed;
+            opacity: 0.6;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 1. LOGO大图预览弹窗 - 前台/后台共用【核心优化：完整展示LOGO】 -->
+    <div class="logo-preview-modal" id="logoPreviewModal" onclick="closeLogoPreview()">
+        <i class="fas fa-times logo-preview-close" onclick="closeLogoPreview(event)"></i>
+        <div class="logo-preview-content">
+            <img src="" alt="商标LOGO大图预览" class="logo-preview-img" id="logoPreviewImg">
+        </div>
+    </div>
+
+    <!-- 2. 登录页面（默认显示）- 优化：隐藏默认账户提示，提升对外安全性 -->
+    <div class="login-page" id="loginPage">
+        <div class="login-card">
+            <div class="logo">
+                <i class="fas fa-copyright"></i>
+                <h3>商标续展监控系统</h3>
+                <p class="text-muted">提醒权限优化版</p>
+            </div>
+            <form id="loginForm" class="mt-4">
+                <div class="mb-3">
+                    <label class="form-label">用户名</label>
+                    <input type="text" class="form-control" id="loginUsername" placeholder="请输入用户名" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">密码</label>
+                    <input type="password" class="form-control" id="loginPwd" placeholder="请输入密码" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2">
+                    <i class="fas fa-sign-in-alt me-2"></i>登 录
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. 系统主页面（登录后显示） -->
+    <div id="systemMain" class="d-none">
+        <!-- 导航栏 - 仅管理员显示用户管理，优化权限标识 -->
+        <nav class="navbar navbar-expand-lg navbar-dark py-3">
+            <div class="container">
+                <a class="navbar-brand" href="#">
+                    <i class="fas fa-copyright me-2"></i>商标续展监控系统
+                </a>
+                <div class="navbar-nav ms-auto align-items-center">
+                    <a class="nav-link text-white" href="#"><i class="fas fa-bell"></i> 预警通知</a>
+                    <a class="nav-link text-white" href="javascript:openAdminPanel()"><i class="fas fa-user-cog"></i> 后台管理</a>
+                    <!-- 管理员专属：用户管理 -->
+                    <a class="nav-link text-white d-none" id="userManageBtn" href="javascript:openUserPanel()"><i class="fas fa-users-cog"></i> 用户管理</a>
+                    <!-- 用户信息 + 退出登录 - 优化权限展示 -->
+                    <div class="user-info ms-3">
+                        <span id="showUsername">用户名</span>
+                        <span class="user-role" id="showUserRole">普通用户</span>
+                        <a class="nav-link text-white" href="javascript:logout()"><i class="fas fa-sign-out-alt"></i> 退出</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- 主容器 -->
+        <div class="container">
+            <!-- 搜索查询区 - 商标类别输入框优化为仅数字提示 -->
+            <div class="search-card">
+                <form id="searchForm" class="row g-3">
+                    <div class="col-md-2">
+                        <label class="form-label">商标申请号</label>
+                        <input type="text" class="form-control" id="applyNo" placeholder="输入注册号自动拉取注册信息">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">商标名称</label>
+                        <input type="text" class="form-control" id="tmName" placeholder="请输入商标名">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">权利人</label>
+                        <input type="text" class="form-control" id="rightOwner" placeholder="请输入权利人">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">商标类别</label>
+                        <input type="text" class="form-control" id="tmType" placeholder="请输入数字类别（如：25、9）">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">商标状态</label>
+                        <select class="form-select" id="status">
+                            <option value="all">全部</option>
+                            <option value="normal">正常</option>
+                            <option value="warning">即将到期</option>
+                            <option value="extension">宽展期内</option>
+                            <option value="expired">已过期</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-search"></i> 查询</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 商标列表区 - 【核心优化】所有用户显示提醒按钮，新增提醒临近强视觉区分 -->
+            <div class="table-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0"><i class="fas fa-list-alt me-2"></i>商标监控列表</h5>
+                    <span class="text-muted" id="totalCount">共 <b>0</b> 条商标信息</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="5%">
+                                    序号
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('serial', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('serial', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="12%">
+                                    商标名称
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('tmName', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('tmName', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="8%">LOGO</th>
+                                <th width="10%">
+                                    商标类别
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('tmType', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('tmType', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="15%">
+                                    权利人
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('rightOwner', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('rightOwner', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="12%">
+                                    注册-截止日期
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('expireDate', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('expireDate', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="10%">
+                                    宽展日期
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('extensionDate', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('extensionDate', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="8%">
+                                    续展倒计时
+                                    <div class="sort-buttons">
+                                        <button class="sort-btn" title="从高到低排序" onclick="sortByField('countdown', 'desc')"><i class="fas fa-caret-up"></i></button>
+                                        <button class="sort-btn" title="从低到高排序" onclick="sortByField('countdown', 'asc')"><i class="fas fa-caret-down"></i></button>
+                                    </div>
+                                </th>
+                                <th width="10%">商标状态</th>
+                                <th width="10%">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tmTableBody">
+                            <!-- 数据由JavaScript动态渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- 空数据提示 -->
+                <div id="emptyTip" class="text-center py-5 d-none">
+                    <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">暂无商标数据，请通过后台管理添加客户商标信息</p>
+                </div>
+                <!-- 加载提示 -->
+                <div id="loadingTip" class="text-center py-5 d-none">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="text-muted mt-2">正在加载数据，请稍候...</p>
+                </div>
+            </div>
+
+            <!-- 分页区 -->
+            <nav aria-label="Page navigation" class="d-flex justify-content-center">
+                <ul class="pagination" id="pagination">
+                    <!-- 分页由JavaScript动态渲染 -->
+                </ul>
+            </nav>
+        </div>
+
+        <!-- 后台管理遮罩层+面板 - 【核心优化】普通用户仅显示新增商标，隐藏所有编辑/删除入口 -->
+        <div class="admin-mask" id="adminMask">
+            <div class="admin-panel position-relative">
+                <button class="close-btn" onclick="closeAdminPanel()">&times;</button>
+                <h4 class="mb-4 text-primary"><i class="fas fa-cog me-2"></i>商标数据后台管理</h4>
+                <p class="text-muted mb-4">
+                    <span class="text-danger fw-bold">权限说明：</span>超级管理员拥有所有商标的新增/编辑/删除/批量删除权限；普通用户可新增商标+设置提醒（无编辑/删除权限），所有商标修改操作均由管理员统一处理<br>
+                    <span class="text-primary fw-bold">提醒规则：</span>所有用户均可设置商标提醒，提醒日前30天系统将标红标识+整行浅红底色，快速识别待处理商标<br>
+                    <small class="text-secondary">★ 注册日期输入后，系统自动计算10年有效期截止日期（注册日+10年-1天）<br>★ 截止日期生成后，自动计算6个月宽展日期（截止日+6个月）<br>★ 商标状态规则：正常→即将到期→宽展期内→已过期（宽展期结束后）<br>★ LOGO支持jpg/png/gif格式，单张不超过2MB，点击预览图可查看完整大图<br>★ 商标类别仅填写数字（如：25、9、30）</small>
+                </p>
+                
+                <!-- 新增商标表单 - 普通用户仅保留此模块，管理员完整显示 -->
+                <form id="adminAddForm" class="row g-3 mb-5 p-3 border rounded bg-light">
+                    <h5 class="col-12 mb-3"><i class="fas fa-plus-circle me-2 text-success"></i>新增客户商标</h5>
+                    <div class="col-md-2">
+                        <label class="form-label">商标申请号 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="adminAddApplyNo" placeholder="如TM100001（输入后对接数据库拉取信息）">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">商标名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="adminAddTmName" placeholder="请输入商标名">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">商标类别 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="adminAddTmType" placeholder="仅填数字（如：25、9、30）">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">权利人 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="adminAddRightOwner" placeholder="请输入权利人（客户名称）">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">注册日期 <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="adminAddRegDate" onchange="calculateExpireAndExtensionDate('add')">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">系统计算 - 截止日期</label>
+                        <input type="date" class="form-control" id="adminAddExpireDate" readonly style="background-color: #f8f9fa;">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">系统计算 - 宽展日期</label>
+                        <input type="date" class="form-control" id="adminAddExtensionDate" readonly style="background-color: #f8f9fa; color: #fd7e14;">
+                    </div>
+                    <div class="col-md-10">
+                        <label class="form-label">商标LOGO</label>
+                        <input type="file" id="adminAddLogoFile" class="d-none" accept="image/jpg,image/png,image/gif,image/jpeg">
+                        <div class="logo-upload-box">
+                            <div class="logo-prev-container" id="adminAddLogoContainer">
+                                <div class="logo-prev-tip">点击选择<br>图片预览</div>
+                                <img src="" alt="LOGO预览" class="logo-upload-prev" id="adminAddLogoPrev" onclick="openLogoPreview(this.src)">
+                            </div>
+                            <button type="button" class="btn btn-outline-primary logo-upload-btn" onclick="$('#adminAddLogoFile').click()"><i class="fas fa-upload"></i> 选择图片</button>
+                            <button type="button" class="btn btn-outline-danger logo-del-btn" id="adminAddLogoDel" onclick="delLogo('add')"><i class="fas fa-trash"></i> 删除预览</button>
+                        </div>
+                        <div class="logo-tip">支持格式：jpg、png、gif | 最大大小：2MB | 建议尺寸：200*200px | 预览/大图均完整展示，不变形、不裁剪</div>
+                    </div>
+                    <div class="col-12 text-end">
+                        <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> 保存新增</button>
+                    </div>
+                </form>
+
+                <!-- 批量操作区域 - 仅管理员显示 -->
+                <div class="batch-opts d-none" id="batchOpts">
+                    <input type="checkbox" id="checkAll" onchange="checkAllTr()">
+                    <label for="checkAll" class="mb-0">全选</label>
+                    <button class="btn btn-danger btn-sm batch-del-btn" onclick="batchDeleteTM()"><i class="fas fa-trash"></i> 批量删除</button>
+                </div>
+
+                <!-- 后台商标数据列表 - 【核心优化】普通用户隐藏此列表，管理员完整显示 -->
+                <div class="table-responsive d-none" id="adminTableContainer">
+                    <table class="table table-hover table-bordered align-middle admin-table">
+                        <thead class="table-dark text-white">
+                            <tr>
+                                <th width="4%" id="checkAllTh" class="d-none"><input type="checkbox" id="theadCheckAll" onchange="checkAllTr()"></th>
+                                <th width="4%">ID</th>
+                                <th width="10%">商标申请号</th>
+                                <th width="10%">商标名称</th>
+                                <th width="10%">商标类别</th>
+                                <th width="8%">LOGO</th>
+                                <th width="12%">权利人（客户）</th>
+                                <th width="8%">注册日期</th>
+                                <th width="8%">截止日期</th>
+                                <th width="8%">宽展日期</th>
+                                <th width="18%">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminTableBody">
+                            <!-- 后台管理数据列表由JS动态渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 编辑商标弹窗 - 仅管理员可访问，商标类别输入框优化 -->
+        <div class="edit-modal" id="editModal">
+            <div class="edit-modal-content position-relative">
+                <button class="close-modal" onclick="closeEditModal()">&times;</button>
+                <h5 class="mb-4"><i class="fas fa-pen-to-square me-2 text-primary"></i>编辑商标信息</h5>
+                <form id="adminEditForm" class="row g-3">
+                    <input type="hidden" id="editId">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">商标申请号 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editApplyNo" placeholder="如TM100001（输入后对接数据库拉取信息）">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">商标名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editTmName" placeholder="请输入商标名">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">商标类别 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editTmType" placeholder="仅填数字（如：25、9、30）">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">权利人 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editRightOwner" placeholder="请输入权利人（客户名称）">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">注册日期 <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="editRegDate" onchange="calculateExpireAndExtensionDate('edit')">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">系统计算 - 截止日期</label>
+                        <input type="date" class="form-control" id="editExpireDate" readonly style="background-color: #f8f9fa;">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">系统计算 - 宽展日期</label>
+                        <input type="date" class="form-control" id="editExtensionDate" readonly style="background-color: #f8f9fa; color: #fd7e14;">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">商标LOGO</label>
+                        <input type="file" id="editLogoFile" class="d-none" accept="image/jpg,image/png,image/gif,image/jpeg">
+                        <div class="logo-upload-box">
+                            <div class="logo-prev-container" id="editLogoContainer">
+                                <div class="logo-prev-tip">点击选择<br>图片预览</div>
+                                <img src="" alt="LOGO预览" class="logo-upload-prev" id="editLogoPrev" onclick="openLogoPreview(this.src)">
+                            </div>
+                            <button type="button" class="btn btn-outline-primary logo-upload-btn" onclick="$('#editLogoFile').click()"><i class="fas fa-upload"></i> 选择图片</button>
+                            <button type="button" class="btn btn-outline-danger logo-del-btn" id="editLogoDel" onclick="delLogo('edit')"><i class="fas fa-trash"></i> 删除预览</button>
+                        </div>
+                        <div class="logo-tip">支持格式：jpg、png、gif | 最大大小：2MB | 建议尺寸：200*200px | 预览/大图均完整展示，不变形、不裁剪</div>
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                        <button type="button" class="btn btn-secondary me-2" onclick="closeEditModal()">取消</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> 保存修改</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 多时段提前提醒弹窗 - 【核心优化】所有用户均可访问设置 -->
+        <div class="remind-modal" id="remindModal">
+            <div class="remind-modal-content position-relative">
+                <button class="close-remind" onclick="closeRemindModal()">&times;</button>
+                <h5 class="mb-4 text-center text-primary"><i class="fas fa-bell me-2"></i>设置提前提醒</h5>
+                <p class="text-center text-muted mb-4" id="remindTMName">为商标【XXX】设置截止日期前提醒</p>
+                <p class="text-center text-danger mb-3"><small>⚠️  提醒日前30天将标红醒目展示，快速识别</small></p>
+                <div class="remind-options">
+                    <div class="remind-option">
+                        <input type="radio" name="remindPeriod" id="remind1Year" value="12" checked>
+                        <label for="remind1Year">截止日期前 <b>1年</b> 提醒</label>
+                    </div>
+                    <div class="remind-option">
+                        <input type="radio" name="remindPeriod" id="remind6Month" value="6">
+                        <label for="remind6Month">截止日期前 <b>6个月</b> 提醒</label>
+                    </div>
+                    <div class="remind-option">
+                        <input type="radio" name="remindPeriod" id="remind3Month" value="3">
+                        <label for="remind3Month">截止日期前 <b>3个月</b> 提醒</label>
+                    </div>
+                    <div class="remind-option">
+                        <input type="radio" name="remindPeriod" id="remind2Month" value="2">
+                        <label for="remind2Month">截止日期前 <b>2个月</b> 提醒</label>
+                    </div>
+                </div>
+                <div class="text-center mt-4">
+                    <button type="button" class="btn btn-secondary me-2" onclick="closeRemindModal()">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="saveRemindSetting()"><i class="fas fa-save"></i> 保存设置</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 管理员专属：用户管理面板 - 【核心优化】用户信息一经创建不可编辑/修改，仅可禁用/启用 -->
+        <div class="user-mask" id="userMask">
+            <div class="user-panel">
+                <button class="close-user" onclick="closeUserPanel()">&times;</button>
+                <h4 class="mb-4 text-primary"><i class="fas fa-users-cog me-2"></i>用户管理中心</h4>
+                <p class="text-muted mb-4">
+                    <span class="text-danger fw-bold">重要规则：</span>普通用户信息一经创建，用户名、密码、角色均不可编辑修改，仅可执行禁用/启用操作，确保账户信息唯一性和安全性<br>
+                    超级管理员专属：创建普通用户/禁用/启用账户，管理系统使用权限<br>
+                    <span class="text-primary fw-bold">提醒权限：</span>所有用户（管理员/普通用户）均可对商标设置提前提醒，提醒日前30天系统自动醒目标红
+                </p>
+                <!-- 新增用户按钮 -->
+                <button class="btn btn-success mb-4" onclick="openAddUserModal()">
+                    <i class="fas fa-user-plus me-2"></i>新增普通用户
+                </button>
+                <!-- 用户列表 - 移除所有编辑/重置密码入口，仅保留禁用/启用 -->
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered align-middle">
+                        <thead class="table-dark text-white">
+                            <tr>
+                                <th width="8%">ID</th>
+                                <th width="25%">用户名</th>
+                                <th width="25%">初始密码</th>
+                                <th width="15%">用户角色</th>
+                                <th width="15%">创建时间</th>
+                                <th width="12%">账户状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody">
+                            <!-- 用户数据动态渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 新增用户弹窗 - 管理员专属，创建后不可修改 -->
+        <div class="add-user-modal" id="addUserModal">
+            <div class="add-user-content">
+                <button class="close-add-user" onclick="closeAddUserModal()">&times;</button>
+                <h5 class="mb-4"><i class="fas fa-user-plus me-2 text-success"></i>创建普通用户</h5>
+                <p class="text-warning mb-3"><i class="fas fa-exclamation-triangle"></i> 提示：用户创建后，用户名、密码将不可修改，请谨慎设置！</p>
+                <form id="addUserForm" class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label">用户名 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="newUsername" placeholder="请设置用户名（如：user001、张三）" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">初始密码 <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" id="newPwd" placeholder="请设置初始密码（建议6-12位）" required>
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                        <button type="button" class="btn btn-secondary me-2" onclick="closeAddUserModal()">取消</button>
+                        <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> 确认创建</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入依赖JS（CDN） -->
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ===================== 全局核心配置（提醒权限深度优化）=====================
+        const PAGE_SIZE = 10;
+        let CURRENT_PAGE = 1;
+        let TM_DATA = []; // 全局商标数据
+        let FILTERED_DATA = [];
+        const VALID_YEARS = 10;
+        const EXTENSION_MONTHS = 6; // 宽展期6个月
+        let CURRENT_REMIND_ID = null;
+        // LOGO上传全局变量
+        let ADD_LOGO_BASE64 = '';
+        let EDIT_LOGO_BASE64 = '';
+        // 排序全局状态
+        let SORT_FIELD = 'serial';
+        let SORT_ORDER = 'asc';
+        // 用户相关全局变量 - 强化权限标识
+        let USER_LIST = []; // 系统用户列表
+        let CURRENT_USER = null; // 当前登录用户 {id, username, pwd, role, createTime, isActive}
+        const ROLE_ADMIN = 'admin'; // 超级管理员（独占编辑/删除权限）
+        const ROLE_USER = 'user';   // 普通用户（新增+提醒设置权限，无编辑/删除权）
+        // 【核心新增】提醒临近阈值：提醒日前30天开始强视觉提醒
+        const REMIND_URGENT_DAYS = 30;
+        const ONE_DAY_TIMESTAMP = 24 * 60 * 60 * 1000;
+
+        // 页面加载完成后初始化
+        $(document).ready(function() {
+            // 初始化系统数据（用户+商标）
+            initSystemData();
+            // 登录表单提交
+            $('#loginForm').on('submit', function(e) {
+                e.preventDefault();
+                doLogin();
+            });
+            // 搜索表单提交
+            $('#searchForm').on('submit', function(e) {
+                e.preventDefault();
+                CURRENT_PAGE = 1;
+                filterTMData();
+                renderTMTable();
+                renderPagination();
+            });
+            // 新增商标表单提交
+            $('#adminAddForm').on('submit', function(e) {
+                e.preventDefault();
+                adminAddTM();
+            });
+            // 编辑商标表单提交
+            $('#adminEditForm').on('submit', function(e) {
+                e.preventDefault();
+                adminSaveEdit();
+            });
+            // 新增用户表单提交
+            $('#addUserForm').on('submit', function(e) {
+                e.preventDefault();
+                doAddUser();
+            });
+            // 商标申请号失焦事件
+            $('#applyNo, #adminAddApplyNo, #editApplyNo').on('blur', function() {
+                const applyNo = $(this).val().trim();
+                if (applyNo) {
+                    console.log('预留数据库对接：输入注册号【' + applyNo + '】，拉取注册信息');
+                }
+            });
+            // LOGO上传事件
+            $('#adminAddLogoFile').on('change', function(e) { handleLogoUpload(e, 'add'); });
+            $('#editLogoFile').on('change', function(e) { handleLogoUpload(e, 'edit'); });
+        });
+
+        // ===================== 系统数据初始化 =====================
+        function initSystemData() {
+            // 1. 初始化用户列表（内置超级管理员）
+            if (!localStorage.getItem('tmSysUserList')) {
+                USER_LIST = [
+                    {
+                        id: 1,
+                        username: 'admin',
+                        pwd: '123456', // 初始密码，建议部署前修改
+                        role: ROLE_ADMIN,
+                        createTime: formatDate(new Date()),
+                        isActive: true
+                    }
+                ];
+                saveUserListToLocal();
+            } else {
+                USER_LIST = JSON.parse(localStorage.getItem('tmSysUserList'));
+            }
+
+            // 2. 初始化商标数据（本地存储）
+            if (!localStorage.getItem('tmSysTMData')) {
+                TM_DATA = [];
+                saveTMDataToLocal();
+            } else {
+                TM_DATA = JSON.parse(localStorage.getItem('tmSysTMData'));
+                TM_DATA = TM_DATA.map(item => ({ ...item, tmType: item.tmType || '' }));
+                saveTMDataToLocal();
+            }
+        }
+
+        // 本地存储：保存用户列表
+        function saveUserListToLocal() {
+            localStorage.setItem('tmSysUserList', JSON.stringify(USER_LIST));
+        }
+
+        // 本地存储：保存商标数据
+        function saveTMDataToLocal() {
+            localStorage.setItem('tmSysTMData', JSON.stringify(TM_DATA));
+        }
+
+        // 日期格式化工具
+        function formatDate(date) {
+            const year = date.getFullYear();
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const day = date.getDate().toString().padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // ===================== 用户管理核心方法（【核心优化】创建后不可修改）=====================
+        // 登录验证
+        function doLogin() {
+            const username = $('#loginUsername').val().trim();
+            const pwd = $('#loginPwd').val().trim();
+            if (!username || !pwd) {
+                alert('⚠️  用户名和密码不能为空！');
+                return;
+            }
+            // 查找用户
+            const user = USER_LIST.find(item => item.username === username && item.pwd === pwd && item.isActive);
+            if (!user) {
+                alert('❌  用户名或密码错误，或账户已被禁用！');
+                return;
+            }
+            // 登录成功
+            CURRENT_USER = user;
+            // 切换页面显示
+            $('#loginPage').addClass('d-none');
+            $('#systemMain').removeClass('d-none');
+            // 显示用户信息
+            $('#showUsername').text(CURRENT_USER.username);
+            $('#showUserRole').text(CURRENT_USER.role === ROLE_ADMIN ? '超级管理员' : '普通用户');
+            // 管理员显示用户管理按钮并渲染用户列表
+            if (CURRENT_USER.role === ROLE_ADMIN) {
+                $('#userManageBtn').removeClass('d-none');
+                renderUserTable();
+            }
+            // 初始化当前用户的商标数据
+            CURRENT_PAGE = 1;
+            filterTMData();
+            renderTMTable();
+            renderPagination();
+            // 登录提示优化，明确提醒权限
+            alert(`✅  欢迎登录商标续展监控系统！
+当前账户：${CURRENT_USER.username}
+用户角色：${CURRENT_USER.role === ROLE_ADMIN ? '超级管理员' : '普通用户'}
+权限说明：
+✅  所有用户均可执行【商标新增+提醒设置】操作
+${CURRENT_USER.role === ROLE_ADMIN 
+? '✅  管理员额外拥有【编辑/删除所有商标+用户管理】权限' 
+: '❌  普通用户无商标编辑/删除权限（所有修改由管理员处理）'}
+📌  提醒规则：设置提醒后，提醒日前30天系统将标红标识+整行浅红底色，快速识别`);
+        }
+
+        // 退出登录
+        function logout() {
+            if (confirm('确认退出当前账户吗？')) {
+                // 重置状态
+                CURRENT_USER = null;
+                ADD_LOGO_BASE64 = '';
+                EDIT_LOGO_BASE64 = '';
+                // 切换页面
+                $('#systemMain').addClass('d-none');
+                $('#loginPage').removeClass('d-none');
+                // 重置登录表单
+                $('#loginForm')[0].reset();
+            }
+        }
+
+        // 打开用户管理面板（仅管理员）
+        function openUserPanel() {
+            if (CURRENT_USER.role !== ROLE_ADMIN) {
+                alert('❌  仅超级管理员可访问用户管理功能！');
+                return;
+            }
+            renderUserTable();
+            $('#userMask').css('display', 'flex');
+        }
+
+        // 关闭用户管理面板
+        function closeUserPanel() {
+            $('#userMask').hide();
+        }
+
+        // 打开新增用户弹窗
+        function openAddUserModal() {
+            $('#addUserForm')[0].reset();
+            $('#addUserModal').css('display', 'flex');
+        }
+
+        // 关闭新增用户弹窗
+        function closeAddUserModal() {
+            $('#addUserModal').hide();
+        }
+
+        // 创建普通用户（【核心优化】创建后不可修改，增加二次确认）
+        function doAddUser() {
+            const username = $('#newUsername').val().trim();
+            const pwd = $('#newPwd').val().trim();
+            if (!username || !pwd) {
+                alert('⚠️  用户名和初始密码不能为空！');
+                return;
+            }
+            if (pwd.length < 6) {
+                alert('⚠️  初始密码长度不能少于6位！');
+                return;
+            }
+            // 检查用户名是否重复
+            const isExist = USER_LIST.find(item => item.username === username);
+            if (isExist) {
+                alert(`⚠️  用户名【${username}】已存在，请更换！`);
+                return;
+            }
+            // 二次确认：强调创建后不可修改
+            if (!confirm(`⚠️  确认创建用户【${username}】吗？\n重要提示：用户创建后，用户名、密码将永久不可修改，仅可禁用/启用！`)) {
+                return;
+            }
+            // 生成新用户ID
+            const newId = USER_LIST.length > 0 ? Math.max(...USER_LIST.map(item => item.id)) + 1 : 1;
+            // 新增用户
+            const newUser = {
+                id: newId,
+                username: username,
+                pwd: pwd,
+                role: ROLE_USER,
+                createTime: formatDate(new Date()),
+                isActive: true
+            };
+            USER_LIST.push(newUser);
+            saveUserListToLocal();
+            // 刷新列表
+            renderUserTable();
+            closeAddUserModal();
+            alert(`✅  普通用户创建成功！
+用户名：${username}
+初始密码：${pwd}
+⚠️  重要提示：该用户信息已固化，不可编辑修改，仅可执行禁用/启用操作！
+📌  该用户拥有【商标新增+提醒设置】权限，无编辑/删除权限`);
+        }
+
+        // 禁用/启用用户（唯一可执行的用户操作）
+        function toggleUserStatus(id) {
+            const userIndex = USER_LIST.findIndex(item => item.id === id);
+            if (userIndex === -1) {
+                alert('❌  未找到该用户！');
+                return;
+            }
+            const user = USER_LIST[userIndex];
+            // 超级管理员不可禁用
+            if (user.role === ROLE_ADMIN) {
+                alert('❌  超级管理员账户不可禁用！');
+                return;
+            }
+            const newStatus = !user.isActive;
+            if (confirm(`确认${newStatus ? '启用' : '禁用'}用户【${user.username}】吗？\n${newStatus ? '启用后该用户可正常登录' : '禁用后该用户将无法登录系统'}！`)) {
+                USER_LIST[userIndex].isActive = newStatus;
+                saveUserListToLocal();
+                renderUserTable();
+                alert(`✅  用户【${user.username}】已${newStatus ? '启用' : '禁用'}！`);
+            }
+        }
+
+        // 渲染用户列表（【核心优化】移除所有编辑/重置入口，仅显示状态和禁用/启用）
+        function renderUserTable() {
+            const $tbody = $('#userTableBody');
+            $tbody.empty();
+            if (USER_LIST.length === 0) {
+                $tbody.append(`
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">暂无用户数据</td>
+                    </tr>
+                `);
+                return;
+            }
+            // 管理员排第一，按ID倒序
+            const sortedUsers = [...USER_LIST].sort((a, b) => {
+                if (a.role === ROLE_ADMIN) return -1;
+                if (b.role === ROLE_ADMIN) return 1;
+                return b.id - a.id;
+            });
+            sortedUsers.forEach(user => {
+                const roleText = user.role === ROLE_ADMIN 
+                    ? '<span class="badge bg-danger">超级管理员</span>' 
+                    : '<span class="badge bg-primary">普通用户</span>';
+                const statusText = user.isActive 
+                    ? '<span class="badge bg-success">已启用</span>' 
+                    : '<span class="badge bg-secondary">已禁用</span>';
+                // 仅可对普通用户执行禁用/启用
+                const toggleBtn = user.role === ROLE_ADMIN 
+                    ? '<span class="text-muted">不可操作</span>' 
+                    : (user.isActive 
+                        ? `<button class="btn btn-sm btn-warning w-100" onclick="toggleUserStatus(${user.id})">禁用</button>` 
+                        : `<button class="btn btn-sm btn-success w-100" onclick="toggleUserStatus(${user.id})">启用</button>`);
+                
+                const tr = `
+                    <tr>
+                        <td>${user.id}</td>
+                        <td><b>${user.username}</b><br><small class="text-muted">不可修改</small></td>
+                        <td>${user.pwd}<br><small class="text-muted">不可修改</small></td>
+                        <td>${roleText}<br><small class="text-muted">不可修改</small></td>
+                        <td>${user.createTime}</td>
+                        <td>
+                            ${statusText}<br>
+                            ${toggleBtn}
+                        </td>
+                    </tr>
+                `;
+                $tbody.append(tr);
+            });
+        }
+
+        // ===================== 核心工具方法 =====================
+        // 根据注册日期计算截止日期+宽展日期
+        function getExpireAndExtensionDate(regDateStr) {
+            if (!regDateStr) return { expireDate: '', extensionDate: '', expireTimestamp:0, extensionTimestamp: 0 };
+            const regDate = new Date(regDateStr);
+            const expireDate = new Date(regDate);
+            expireDate.setFullYear(regDate.getFullYear() + VALID_YEARS);
+            expireDate.setDate(expireDate.getDate() - 1);
+            const extensionDate = new Date(expireDate);
+            extensionDate.setMonth(expireDate.getMonth() + EXTENSION_MONTHS);
+            const formatDate = (date) => {
+                const year = date.getFullYear();
+                const month = (date.getMonth() + 1).toString().padStart(2, '0');
+                const day = date.getDate().toString().padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+            return {
+                expireDate: formatDate(expireDate),
+                extensionDate: formatDate(extensionDate),
+                expireTimestamp: expireDate.getTime(),
+                extensionTimestamp: extensionDate.getTime()
+            };
+        }
+
+        // 【核心新增】计算提醒日期（截止日期 - 提醒月数）
+        function calculateRemindDate(expireDateStr, remindMonths) {
+            if (!expireDateStr || !remindMonths) return null;
+            const expireDate = new Date(expireDateStr);
+            const remindDate = new Date(expireDate);
+            remindDate.setMonth(expireDate.getMonth() - remindMonths);
+            return remindDate.getTime();
+        }
+
+        // 【核心新增】判断是否为提醒临近状态（提醒日前30天内）
+        function isRemindUrgent(remindTimestamp) {
+            if (!remindTimestamp) return false;
+            const now = Date.now();
+            const urgentStart = remindTimestamp - (REMIND_URGENT_DAYS * ONE_DAY_TIMESTAMP);
+            // 现在在urgentStart和remindTimestamp之间，即为临近提醒
+            return now >= urgentStart && now <= remindTimestamp;
+        }
+
+        // 自动计算截止日期+宽展日期并填充
+        function calculateExpireAndExtensionDate(type) {
+            let regDateStr, expireInputId, extensionInputId;
+            if (type === 'add') {
+                regDateStr = $('#adminAddRegDate').val();
+                expireInputId = 'adminAddExpireDate';
+                extensionInputId = 'adminAddExtensionDate';
+            } else if (type === 'edit') {
+                regDateStr = $('#editRegDate').val();
+                expireInputId = 'editExpireDate';
+                extensionInputId = 'editExtensionDate';
+            }
+            const { expireDate, extensionDate } = getExpireAndExtensionDate(regDateStr);
+            $(`#${expireInputId}`).val(expireDate);
+            $(`#${extensionInputId}`).val(extensionDate);
+        }
+
+        // 筛选商标数据 - 管理员看全部，普通用户看全部（可查看所有商标，仅不可修改）
+        function filterTMData() {
+            const applyNo = $('#applyNo').val().trim().toLowerCase();
+            const tmName = $('#tmName').val().trim().toLowerCase();
+            const rightOwner = $('#rightOwner').val().trim().toLowerCase();
+            const tmType = $('#tmType').val().trim().toLowerCase();
+            const status = $('#status').val();
+
+            // 管理员可见所有商标，普通用户也可见所有商标（仅无操作权）
+            let userFiltered = [...TM_DATA];
+
+            // 关键词+日期+商标类别筛选
+            FILTERED_DATA = userFiltered.filter(item => {
+                const matchApplyNo = item.applyNo.toLowerCase().includes(applyNo);
+                const matchTmName = item.tmName.toLowerCase().includes(tmName);
+                const matchOwner = item.rightOwner.toLowerCase().includes(rightOwner);
+                const matchType = item.tmType.toLowerCase().includes(tmType);
+                const matchDate = true;
+                return matchApplyNo && matchTmName && matchOwner && matchType && matchDate;
+            });
+
+            // 状态筛选
+            if (status !== 'all') {
+                FILTERED_DATA = FILTERED_DATA.filter(item => {
+                    const currentStatus = getTMStatus(item.expireTimestamp, item.extensionTimestamp);
+                    return currentStatus === status;
+                });
+            }
+
+            // 执行排序
+            sortData();
+            $('#totalCount').html(`共 <b>${FILTERED_DATA.length}</b> 条商标信息`);
+        }
+
+        // 双向排序方法
+        function sortByField(field, order) {
+            CURRENT_PAGE = 1;
+            SORT_FIELD = field;
+            SORT_ORDER = order;
+            sortData();
+            renderTMTable();
+            renderPagination();
+            $('html, body').animate({scrollTop: $('.table-card').offset().top - 20}, 300);
+            const orderText = order === 'asc' ? '从低到高' : '从高到低';
+            let fieldText = '';
+            switch (field) {
+                case 'serial': fieldText = '序号'; break;
+                case 'tmName': fieldText = '商标名称'; break;
+                case 'tmType': fieldText = '商标类别'; break;
+                case 'rightOwner': fieldText = '权利人'; break;
+                case 'expireDate': fieldText = '截止日期'; break;
+                case 'extensionDate': fieldText = '宽展日期'; break;
+                case 'countdown': fieldText = '续展倒计时'; break;
+                default: fieldText = '默认';
+            }
+            alert(`✅  已按【${fieldText}】${orderText}排序完成！`);
+        }
+
+        // 排序核心逻辑
+        function sortData() {
+            FILTERED_DATA.sort((a, b) => {
+                let valA, valB;
+                switch (SORT_FIELD) {
+                    case 'serial':
+                        valA = a.id;
+                        valB = b.id;
+                        break;
+                    case 'tmName':
+                        valA = a.tmName.localeCompare(b.tmName, 'zh-CN');
+                        valB = 0;
+                        break;
+                    case 'tmType':
+                        valA = a.tmType.localeCompare(b.tmType, 'zh-CN');
+                        valB = 0;
+                        break;
+                    case 'rightOwner':
+                        valA = a.rightOwner.localeCompare(b.rightOwner, 'zh-CN');
+                        valB = 0;
+                        break;
+                    case 'expireDate':
+                        valA = new Date(a.expireDate).getTime();
+                        valB = new Date(b.expireDate).getTime();
+                        break;
+                    case 'extensionDate':
+                        valA = new Date(a.extensionDate).getTime();
+                        valB = new Date(b.extensionDate).getTime();
+                        break;
+                    case 'countdown':
+                        valA = getCountdownValue(a);
+                        valB = getCountdownValue(b);
+                        break;
+                    default:
+                        valA = a.id;
+                        valB = b.id;
+                }
+                if (['tmName', 'tmType', 'rightOwner'].includes(SORT_FIELD)) {
+                    return SORT_ORDER === 'asc' ? valA : -valA;
+                } else {
+                    return SORT_ORDER === 'asc' ? valA - valB : valB - valA;
+                }
+            });
+        }
+
+        // 获取倒计时排序值
+        function getCountdownValue(item) {
+            const now = Date.now();
+            if (item.extensionTimestamp < now) return 999999;
+            if (item.expireTimestamp < now) return item.extensionTimestamp - now;
+            return item.expireTimestamp - now;
+        }
+
+        // 获取商标状态
+        function getTMStatus(expireTimestamp, extensionTimestamp) {
+            const now = Date.now();
+            const oneDay = 24 * 60 * 60 * 1000;
+            const thirtyDay = 30 * oneDay;
+            const diffToExpire = expireTimestamp - now;
+
+            if (extensionTimestamp < now) {
+                return "expired";
+            } else if (expireTimestamp < now) {
+                return "extension";
+            } else if (diffToExpire <= thirtyDay) {
+                return "warning";
+            } else {
+                return "normal";
+            }
+        }
+
+        // 渲染前台商标监控列表 - 【核心优化】商标类别仅显示数字，移除小项描述
+        function renderTMTable() {
+            const $tbody = $('#tmTableBody');
+            $tbody.empty();
+            const emptyTip = $('#emptyTip');
+            const loadingTip = $('#loadingTip');
+
+            loadingTip.removeClass('d-none');
+            emptyTip.addClass('d-none');
+
+            setTimeout(() => {
+                loadingTip.addClass('d-none');
+                if (FILTERED_DATA.length === 0) {
+                    emptyTip.removeClass('d-none');
+                    return;
+                }
+
+                const startIndex = (CURRENT_PAGE - 1) * PAGE_SIZE;
+                const endIndex = startIndex + PAGE_SIZE;
+                const pageData = FILTERED_DATA.slice(startIndex, endIndex);
+
+                pageData.forEach((item, index) => {
+                    const serialNum = startIndex + index + 1;
+                    const status = getTMStatus(item.expireTimestamp, item.extensionTimestamp);
+                    const countdown = calculateCountdown(item.expireTimestamp, item.extensionTimestamp);
+                    let statusText, statusClass, countdownClass = '';
+                    if (status === 'normal') {
+                        statusText = '正常';
+                        statusClass = 'status-normal';
+                    } else if (status === 'warning') {
+                        statusText = '即将到期';
+                        statusClass = 'status-warning';
+                        countdownClass = 'countdown-red';
+                    } else if (status === 'extension') {
+                        statusText = '宽展期内';
+                        statusClass = 'status-extension';
+                        countdownClass = 'countdown-red';
+                    } else {
+                        statusText = '已过期';
+                        statusClass = 'status-expired';
+                    }
+
+                    // 【核心优化】提醒标识区分：普通提醒 vs 临近提醒（强视觉）
+                    let remindTagHtml = '';
+                    const isUrgent = item.remindTimestamp && isRemindUrgent(item.remindTimestamp);
+                    if (item.remindPeriod) {
+                        const periodText = item.remindPeriod === 12 ? '1年' : `${item.remindPeriod}个月`;
+                        if (isUrgent) {
+                            // 临近提醒：红色背景白字+铃铛图标，醒目
+                            remindTagHtml = `<div class="remind-urgent-tag"><i class="fas fa-bell-ring"></i> 提醒仅剩${Math.ceil((item.remindTimestamp - Date.now())/ONE_DAY_TIMESTAMP)}天</div>`;
+                        } else {
+                            // 普通提醒：蓝色背景浅蓝字
+                            remindTagHtml = `<div class="remind-tag"><i class="fas fa-bell"></i> 已设${periodText}提醒</div>`;
+                        }
+                    }
+
+                    // 商标类别标签 - 仅显示数字，移除所有小项描述
+                    let typeTagHtml = '';
+                    if (item.tmType && item.tmType !== '') {
+                        typeTagHtml = `<div class="tm-type-tag"><i class="fas fa-tag"></i> 第${item.tmType}类</div>`;
+                    }
+
+                    // LOGO渲染
+                    let logoHtml = '';
+                    if (item.logo && item.logo !== '') {
+                        logoHtml = `<img src="${item.logo}" alt="${item.tmName}LOGO" class="tm-logo" onclick="openLogoPreview('${item.logo}')">`;
+                    } else {
+                        logoHtml = `<div class="logo-placeholder">LOGO</div>`;
+                    }
+
+                    const periodHtml = `<div class="valid-period">${item.regDate}<br>—<br>${item.expireDate}</div>`;
+                    const extensionHtml = `<div class="extension-period">${item.extensionDate}</div>`;
+
+                    // 【核心优化】所有用户均显示【详情+提醒】按钮，管理员保留原有样式，普通用户适配宽度
+                    let optButton = '';
+                    if (CURRENT_USER.role === ROLE_ADMIN) {
+                        optButton = `
+                            <button class="btn btn-sm btn-outline-primary" onclick="viewTM('${item.applyNo}')"><i class="fas fa-eye"></i> 详情</button>
+                            <button class="btn btn-sm btn-outline-warning ms-1" onclick="setRemindTM(${item.id})"><i class="fas fa-bell"></i> 提醒</button>
+                        `;
+                    } else {
+                        optButton = `
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-primary flex-1" onclick="viewTM('${item.applyNo}')"><i class="fas fa-eye"></i> 详情</button>
+                                <button class="btn btn-sm btn-outline-warning flex-1" onclick="setRemindTM(${item.id})"><i class="fas fa-bell"></i> 提醒</button>
+                            </div>
+                        `;
+                    }
+
+                    // 【核心新增】提醒临近行样式：整行浅红底色，快速识别
+                    const trClass = isUrgent ? 'tr-remind-urgent' : '';
+
+                    const tr = `
+                        <tr class="${trClass}">
+                            <td>${serialNum}</td>
+                            <td>${item.tmName}${remindTagHtml}</td>
+                            <td>${logoHtml}</td>
+                            <td>${item.tmType}${typeTagHtml}</td>
+                            <td>${item.rightOwner}</td>
+                            <td>${periodHtml}</td>
+                            <td>${extensionHtml}</td>
+                            <td class="${countdownClass}">${countdown}</td>
+                            <td class="${statusClass}">${statusText}</td>
+                            <td>${optButton}</td>
+                        </tr>
+                    `;
+                    $tbody.append(tr);
+                });
+            }, 300);
+        }
+
+        // 渲染分页组件
+        function renderPagination() {
+            const $pagination = $('#pagination');
+            $pagination.empty();
+            const totalCount = FILTERED_DATA.length;
+            const totalPage = Math.ceil(totalCount / PAGE_SIZE);
+
+            if (totalPage <= 1) {
+                $pagination.addClass('d-none');
+                return;
+            }
+            $pagination.removeClass('d-none');
+
+            const prevLi = `
+                <li class="page-item ${CURRENT_PAGE === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="javascript:changePage(${CURRENT_PAGE - 1})" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+            `;
+            $pagination.append(prevLi);
+
+            let startPage = Math.max(1, CURRENT_PAGE - 2);
+            let endPage = Math.min(totalPage, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+            for (let i = startPage; i <= endPage; i++) {
+                const pageLi = `
+                    <li class="page-item ${i === CURRENT_PAGE ? 'active' : ''}">
+                        <a class="page-link" href="javascript:changePage(${i})">${i}</a>
+                    </li>
+                `;
+                $pagination.append(pageLi);
+            }
+
+            const nextLi = `
+                <li class="page-item ${CURRENT_PAGE === totalPage ? 'disabled' : ''}">
+                    <a class="page-link" href="javascript:changePage(${CURRENT_PAGE + 1})" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            `;
+            $pagination.append(nextLi);
+        }
+
+        // 切换页码
+        function changePage(page) {
+            const totalPage = Math.ceil(FILTERED_DATA.length / PAGE_SIZE);
+            if (page < 1 || page > totalPage) return;
+            CURRENT_PAGE = page;
+            renderTMTable();
+            renderPagination();
+            $('html, body').animate({scrollTop: $('.table-card').offset().top - 20}, 300);
+        }
+
+        // 前台操作：详情按钮 - 普通用户仅可查看，无其他操作，类别仅显示数字
+        function viewTM(applyNo) {
+            const tmItem = TM_DATA.find(item => item.applyNo === applyNo);
+            if (tmItem) {
+                // 计算提醒剩余天数
+                let remindTip = '';
+                if (tmItem.remindTimestamp) {
+                    const remainDays = Math.ceil((tmItem.remindTimestamp - Date.now())/ONE_DAY_TIMESTAMP);
+                    if (remainDays > 0) {
+                        remindTip = `提醒剩余：${remainDays}天`;
+                    } else if (remainDays === 0) {
+                        remindTip = '今日提醒！';
+                    } else {
+                        remindTip = '已过提醒日';
+                    }
+                    remindTip = `\n提醒设置：${tmItem.remindPeriod === 12 ? '截止前1年' : `截止前${tmItem.remindPeriod}个月`}
+${remindTip}${isRemindUrgent(tmItem.remindTimestamp) ? '【临近提醒，尽快处理】' : ''}`;
+                }
+
+                alert(`商标详情：
+申请号：${tmItem.applyNo}
+名称：${tmItem.tmName}
+类别：第${tmItem.tmType || '未设置'}类
+权利人：${tmItem.rightOwner}
+注册日期：${tmItem.regDate}
+截止日期：${tmItem.expireDate}
+宽展日期：${tmItem.extensionDate}
+当前状态：${getTMStatus(tmItem.expireTimestamp, tmItem.extensionTimestamp) === 'normal' ? '正常' : getTMStatus(tmItem.expireTimestamp, tmItem.extensionTimestamp) === 'warning' ? '即将到期' : getTMStatus(tmItem.expireTimestamp, tmItem.extensionTimestamp) === 'extension' ? '宽展期内' : '已过期'}
+倒计时：${calculateCountdown(tmItem.expireTimestamp, tmItem.extensionTimestamp)}
+${remindTip}
+${CURRENT_USER.role === ROLE_USER ? '\n⚠️  提示：你无修改/编辑权限，所有修改请联系管理员' : ''}`);
+            } else {
+                alert(`查看商标详情：${applyNo}\n（后期扩展：对接数据库展示全量注册信息/LOGO大图）`);
+            }
+        }
+
+        // 计算续展倒计时
+        function calculateCountdown(expireTimestamp, extensionTimestamp) {
+            const now = Date.now();
+            const oneDay = 24 * 60 * 60 * 1000;
+            const diffToExpire = expireTimestamp - now;
+            const diffToExtension = extensionTimestamp - now;
+
+            if (extensionTimestamp < now) {
+                return "已过期";
+            } else if (expireTimestamp < now) {
+                const days = Math.ceil(diffToExtension / oneDay);
+                return `宽展期${days}天`;
+            } else {
+                const days = Math.ceil(diffToExpire / oneDay);
+                return `${days}天`;
+            }
+        }
+
+        // ===================== 后台管理核心方法（【核心优化】权限严格隔离）=====================
+        // 打开后台管理面板 - 【核心优化】普通用户仅显示新增商标，隐藏编辑/删除/列表
+        function openAdminPanel() {
+            // 管理员显示完整功能：批量操作+全选+商标列表
+            if (CURRENT_USER.role === ROLE_ADMIN) {
+                $('#batchOpts').removeClass('d-none');
+                $('#checkAllTh').removeClass('d-none');
+                $('#adminTableContainer').removeClass('d-none');
+                renderAdminTable();
+            } else {
+                // 普通用户隐藏所有编辑/删除相关模块
+                $('#batchOpts').addClass('d-none');
+                $('#checkAllTh').addClass('d-none');
+                $('#adminTableContainer').addClass('d-none');
+            }
+            $('#adminMask').css('display', 'flex');
+            resetLogo('add');
+        }
+
+        // 关闭后台管理面板
+        function closeAdminPanel() {
+            $('#adminMask').hide();
+            $('#adminAddForm')[0].reset();
+            $('#checkAll').prop('checked', false);
+            $('#theadCheckAll').prop('checked', false);
+            resetLogo('add');
+        }
+
+        // 打开编辑弹窗 - 【核心优化】仅管理员可访问，增加权限校验
+        function editTM(id) {
+            // 严格权限校验：非管理员直接拦截
+            if (CURRENT_USER.role !== ROLE_ADMIN) {
+                alert('❌  你无商标编辑权限，该操作仅超级管理员可执行！');
+                return;
+            }
+            const tmItem = TM_DATA.find(item => item.id === id);
+            if (!tmItem) return;
+            // 填充表单数据
+            $('#editId').val(tmItem.id);
+            $('#editApplyNo').val(tmItem.applyNo);
+            $('#editTmName').val(tmItem.tmName);
+            $('#editTmType').val(tmItem.tmType);
+            $('#editRightOwner').val(tmItem.rightOwner);
+            $('#editRegDate').val(tmItem.regDate);
+            $('#editExpireDate').val(tmItem.expireDate);
+            $('#editExtensionDate').val(tmItem.extensionDate);
+            // 处理LOGO
+            EDIT_LOGO_BASE64 = tmItem.logo || '';
+            if (EDIT_LOGO_BASE64) {
+                $('#editLogoPrev').attr('src', EDIT_LOGO_BASE64).show();
+                $('#editLogoContainer .logo-prev-tip').hide();
+                $('#editLogoDel').show();
+            } else {
+                resetLogo('edit');
+            }
+            // 显示弹窗
+            $('#editModal').css('display', 'flex');
+        }
+
+        // 关闭编辑弹窗
+        function closeEditModal() {
+            $('#editModal').hide();
+            $('#adminEditForm')[0].reset();
+            resetLogo('edit');
+        }
+
+        // 单条删除商标 - 【核心优化】仅管理员可执行，严格权限校验
+        function deleteTM(id) {
+            if (CURRENT_USER.role !== ROLE_ADMIN) {
+                alert('❌  你无商标删除权限，该操作仅超级管理员可执行！');
+                return;
+            }
+            if (confirm('确认删除该商标信息吗？删除后不可恢复！')) {
+                TM_DATA = TM_DATA.filter(item => item.id !== id);
+                saveTMDataToLocal();
+                renderAdminTable();
+                // 刷新前台列表
+                filterTMData();
+                renderTMTable();
+                renderPagination();
+                alert('✅  商标信息删除成功！');
+            }
+        }
+
+        // 全选/取消全选
+        function checkAllTr() {
+            const isChecked = $('#checkAll').prop('checked') || $('#theadCheckAll').prop('checked');
+            $('.trCheck').prop('checked', isChecked);
+            $('#checkAll').prop('checked', isChecked);
+            $('#theadCheckAll').prop('checked', isChecked);
+        }
+
+        // 批量删除商标 - 【核心优化】仅管理员可执行
+        function batchDeleteTM() {
+            if (CURRENT_USER.role !== ROLE_ADMIN) {
+                alert('❌  你无商标批量删除权限，该操作仅超级管理员可执行！');
+                return;
+            }
+            const checkedIds = $('.trCheck:checked').map((i, el) => Number($(el).val())).get();
+            if (checkedIds.length === 0) {
+                alert('⚠️  请先选择需要删除的商标信息！');
+                return;
+            }
+            if (confirm(`确认批量删除选中的${checkedIds.length}条商标信息吗？删除后不可恢复！`)) {
+                TM_DATA = TM_DATA.filter(item => !checkedIds.includes(item.id));
+                saveTMDataToLocal();
+                renderAdminTable();
+                // 刷新前台列表
+                filterTMData();
+                renderTMTable();
+                renderPagination();
+                // 取消全选
+                $('#checkAll').prop('checked', false);
+                $('#theadCheckAll').prop('checked', false);
+                alert(`✅  成功删除${checkedIds.length}条商标信息！`);
+            }
+        }
+
+        // 新增商标 - 管理员和普通用户均可执行
+        function adminAddTM() {
+            // 获取表单数据
+            const applyNo = $('#adminAddApplyNo').val().trim();
+            const tmName = $('#adminAddTmName').val().trim();
+            const tmType = $('#adminAddTmType').val().trim();
+            const rightOwner = $('#adminAddRightOwner').val().trim();
+            const regDate = $('#adminAddRegDate').val().trim();
+            const expireDate = $('#adminAddExpireDate').val().trim();
+            const extensionDate = $('#adminAddExtensionDate').val().trim();
+            const logo = ADD_LOGO_BASE64;
+
+            // 表单校验
+            if (!applyNo || !tmName || !tmType || !rightOwner || !regDate) {
+                alert('⚠️  带*号的为必填项，请完整填写（商标类别为必填）！');
+                return;
+            }
+            if (!expireDate || !extensionDate) {
+                alert('⚠️  请先选择注册日期，系统将自动计算截止日期和宽展日期！');
+                return;
+            }
+            // 检查申请号是否重复
+            const isExist = TM_DATA.find(item => item.applyNo === applyNo);
+            if (isExist) {
+                alert(`⚠️  商标申请号【${applyNo}】已存在，请更换！`);
+                return;
+            }
+
+            // 获取时间戳
+            const { expireTimestamp, extensionTimestamp } = getExpireAndExtensionDate(regDate);
+            // 生成新ID
+            const newId = TM_DATA.length > 0 ? Math.max(...TM_DATA.map(item => item.id)) + 1 : 1;
+            // 构造新商标数据
+            const newTM = {
+                id: newId,
+                applyNo,
+                tmName,
+                tmType,
+                rightOwner,
+                regDate,
+                expireDate,
+                expireTimestamp,
+                extensionDate,
+                extensionTimestamp,
+                logo,
+                createBy: CURRENT_USER.id, // 标记创建者，便于管理员追溯
+                remindPeriod: null, // 提醒周期所有用户均可设置
+                remindTimestamp: null // 【核心新增】提醒日期时间戳
+            };
+            // 添加到数据并保存
+            TM_DATA.push(newTM);
+            saveTMDataToLocal();
+            // 重置表单
+            $('#adminAddForm')[0].reset();
+            resetLogo('add');
+            // 刷新列表
+            if (CURRENT_USER.role === ROLE_ADMIN) {
+                renderAdminTable();
+            }
+            filterTMData();
+            renderTMTable();
+            renderPagination();
+            // 新增提示，区分权限
+            alert(`✅  商标信息新增成功！
+📌  你可点击【提醒】按钮设置提前提醒，提醒日前30天将醒目标红
+${CURRENT_USER.role === ROLE_USER ? '⚠️  提示：该商标信息如需修改/删除请联系管理员' : ''}`);
+        }
+
+        // 保存编辑商标 - 【核心优化】仅管理员可执行
+        function adminSaveEdit() {
+            if (CURRENT_USER.role !== ROLE_ADMIN) {
+                alert('❌  你无商标编辑权限，该操作仅超级管理员可执行！');
+                return;
+            }
+            // 获取表单数据
+            const id = Number($('#editId').val());
+            const applyNo = $('#editApplyNo').val().trim();
+            const tmName = $('#editTmName').val().trim();
+            const tmType = $('#editTmType').val().trim();
+            const rightOwner = $('#editRightOwner').val().trim();
+            const regDate = $('#editRegDate').val().trim();
+            const expireDate = $('#editExpireDate').val().trim();
+            const extensionDate = $('#editExtensionDate').val().trim();
+            const logo = EDIT_LOGO_BASE64;
+
+            // 表单校验
+            if (!applyNo || !tmName || !tmType || !rightOwner || !regDate) {
+                alert('⚠️  带*号的为必填项，请完整填写（商标类别为必填）！');
+                return;
+            }
+            if (!expireDate || !extensionDate) {
+                alert('⚠️  请先选择注册日期，系统将自动计算截止日期和宽展日期！');
+                return;
+            }
+
+            // 检查申请号是否重复（排除自身）
+            const isExist = TM_DATA.find(item => item.applyNo === applyNo && item.id !== id);
+            if (isExist) {
+                alert(`⚠️  商标申请号【${applyNo}】已存在，请更换！`);
+                return;
+            }
+
+            // 获取时间戳
+            const { expireTimestamp, extensionTimestamp } = getExpireAndExtensionDate(regDate);
+            // 查找并更新数据
+            const tmIndex = TM_DATA.findIndex(item => item.id === id);
+            if (tmIndex === -1) {
+                alert('❌  未找到该商标信息！');
+                return;
+            }
+            // 保留原有提醒信息和创建者
+            const oldRemindPeriod = TM_DATA[tmIndex].remindPeriod;
+            const oldRemindTimestamp = TM_DATA[tmIndex].remindTimestamp;
+            const oldCreateBy = TM_DATA[tmIndex].createBy;
+            TM_DATA[tmIndex] = {
+                ...TM_DATA[tmIndex],
+                applyNo,
+                tmName,
+                tmType,
+                rightOwner,
+                regDate,
+                expireDate,
+                expireTimestamp,
+                extensionDate,
+                extensionTimestamp,
+                logo,
+                createBy: oldCreateBy, // 保留创建者，不可修改
+                remindPeriod: oldRemindPeriod,
+                remindTimestamp: oldRemindTimestamp // 保留提醒设置
+            };
+            // 保存并刷新
+            saveTMDataToLocal();
+            closeEditModal();
+            renderAdminTable();
+            filterTMData();
+            renderTMTable();
+            renderPagination();
+            alert('✅  商标信息编辑成功！\n📌  原有提醒设置已保留，如需修改可点击【提醒】按钮重新设置');
+        }
+
+        // ===================== LOGO相关方法 =====================
+        // LOGO上传处理方法
+        function handleLogoUpload(e, type) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // 完善文件类型校验（包含jpeg兼容）
+            const allowTypes = ['image/jpg', 'image/jpeg', 'image/png', 'image/gif'];
+            if (!allowTypes.includes(file.type)) {
+                alert('⚠️  提示：仅支持上传jpg、png、gif格式的图片！');
+                $(`#${type}LogoFile`).val('');
+                return;
+            }
+
+            // 完善文件大小校验（2MB）
+            const maxSize = 2 * 1024 * 1024;
+            if (file.size > maxSize) {
+                alert('⚠️  提示：图片大小不能超过2MB，请重新选择！');
+                $(`#${type}LogoFile`).val('');
+                return;
+            }
+
+            // 读取文件为Base64并预览
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64 = e.target.result;
+                // 赋值全局BASE64变量
+                if (type === 'add') {
+                    ADD_LOGO_BASE64 = base64;
+                } else {
+                    EDIT_LOGO_BASE64 = base64;
+                }
+                // 显示预览图，隐藏占位提示
+                $(`#${type}LogoPrev`).attr('src', base64).show();
+                $(`#${type}LogoContainer .logo-prev-tip`).hide();
+                $(`#${type}LogoDel`).show();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 删除LOGO方法
+        function delLogo(type) {
+            if (type === 'add') {
+                ADD_LOGO_BASE64 = '';
+            } else {
+                EDIT_LOGO_BASE64 = '';
+            }
+            resetLogo(type);
+        }
+
+        // 重置LOGO状态
+        function resetLogo(type) {
+            $(`#${type}LogoFile`).val('');
+            $(`#${type}LogoPrev`).attr('src', '').hide();
+            $(`#${type}LogoContainer .logo-prev-tip`).show();
+            $(`#${type}LogoDel`).hide();
+        }
+
+        // 打开LOGO大图预览
+        function openLogoPreview(src) {
+            if (!src) return;
+            $('#logoPreviewImg').attr('src', src);
+            $('#logoPreviewModal').css('display', 'flex');
+        }
+
+        // 关闭LOGO大图预览
+        function closeLogoPreview(e) {
+            if (e && e.target === this) return;
+            $('#logoPreviewModal').hide();
+            $('#logoPreviewImg').attr('src', '');
+        }
+
+        // ===================== 提醒设置相关方法（【核心优化】所有用户均可操作）=====================
+        // 设置提醒 - 【核心优化】移除权限校验，所有用户均可访问
+        function setRemindTM(id) {
+            const tmItem = TM_DATA.find(item => item.id === id);
+            if (!tmItem) return;
+            CURRENT_REMIND_ID = id;
+            $('#remindTMName').text(`为商标【${tmItem.tmName}（第${tmItem.tmType || '未设置'}类）】设置截止日期前提醒`);
+            // 回显已有提醒设置
+            if (tmItem.remindPeriod) {
+                $(`input[name="remindPeriod"][value="${tmItem.remindPeriod}"]`).prop('checked', true);
+            } else {
+                $(`input[name="remindPeriod"][value="12"]`).prop('checked', true);
+            }
+            $('#remindModal').css('display', 'flex');
+        }
+
+        // 关闭提醒弹窗
+        function closeRemindModal() {
+            $('#remindModal').hide();
+            CURRENT_REMIND_ID = null;
+        }
+
+        // 保存提醒设置 - 【核心优化】移除权限校验，所有用户均可操作
+        function saveRemindSetting() {
+            if (!CURRENT_REMIND_ID) return;
+            const remindPeriod = Number($('input[name="remindPeriod"]:checked').val());
+            const tmIndex = TM_DATA.findIndex(item => item.id === CURRENT_REMIND_ID);
+            if (tmIndex === -1) return;
+            
+            // 【核心新增】计算提醒日期时间戳并保存
+            const remindTimestamp = calculateRemindDate(TM_DATA[tmIndex].expireDate, remindPeriod);
+            TM_DATA[tmIndex].remindPeriod = remindPeriod;
+            TM_DATA[tmIndex].remindTimestamp = remindTimestamp;
+            
+            // 保存并刷新
+            saveTMDataToLocal();
+            closeRemindModal();
+            filterTMData();
+            renderTMTable();
+            if (CURRENT_USER.role === ROLE_ADMIN) {
+                renderAdminTable();
+            }
+            
+            // 计算提醒剩余天数，给出提示
+            const remainDays = Math.ceil((remindTimestamp - Date.now())/ONE_DAY_TIMESTAMP);
+            let urgentTip = '';
+            if (isRemindUrgent(remindTimestamp)) {
+                urgentTip = `\n⚠️  该商标已进入提醒临近期，已自动标红醒目展示！`;
+            } else if (remainDays <= REMIND_URGENT_DAYS) {
+                urgentTip = `\n📌  距离提醒日仅剩${remainDays}天，即将进入标红提醒期！`;
+            }
+            
+            alert(`✅  提前提醒设置保存成功！
+已设置：截止日期前${remindPeriod === 12 ? '1年' : `${remindPeriod}个月`}提醒
+距离提醒日还有${remainDays}天
+📌  提醒日前30天系统将自动标红+整行浅红底色，快速识别${urgentTip}`);
+        }
+
+        // 渲染后台管理数据列表 - 仅管理员可见，商标类别仅显示数字
+        function renderAdminTable() {
+            const $tbody = $('#adminTableBody');
+            $tbody.empty();
+            const userTMData = [...TM_DATA].sort((a, b) => b.id - a.id);
+
+            if (userTMData.length === 0) {
+                $tbody.append(`
+                    <tr>
+                        <td colspan="11" class="text-center py-5 text-muted">暂无商标数据，请点击上方新增客户商标信息</td>
+                    </tr>
+                `);
+                return;
+            }
+
+            userTMData.forEach(item => {
+                // LOGO渲染
+                let logoHtml = '';
+                if (item.logo && item.logo !== '') {
+                    logoHtml = `<img src="${item.logo}" alt="${item.tmName}LOGO" class="tm-logo" onclick="openLogoPreview('${item.logo}')">`;
+                } else {
+                    logoHtml = `<div class="logo-placeholder">LOGO</div>`;
+                }
+
+                // 管理员显示完整操作按钮：编辑+删除+提醒
+                const optButtons = `
+                    <button class="btn btn-sm btn-primary admin-opt-btn" onclick="editTM(${item.id})"><i class="fas fa-edit"></i> 编辑</button>
+                    <button class="btn btn-sm btn-danger admin-opt-btn" onclick="deleteTM(${item.id})"><i class="fas fa-trash"></i> 删除</button>
+                    <button class="btn btn-sm btn-warning admin-opt-btn" onclick="setRemindTM(${item.id})"><i class="fas fa-bell"></i> 提醒</button>
+                `;
+
+                // 全选框
+                let checkBoxHtml = `<input type="checkbox" class="trCheck" value="${item.id}">`;
+
+                // 显示创建者信息，便于管理员追溯
+                const createByUser = USER_LIST.find(user => user.id === item.createBy);
+                const createByText = createByUser ? createByUser.username : '未知用户';
+
+                // 提醒状态标识
+                let remindAdminTag = '';
+                if (item.remindPeriod) {
+                    const periodText = item.remindPeriod === 12 ? '1年' : `${item.remindPeriod}个月`;
+                    if (item.remindTimestamp && isRemindUrgent(item.remindTimestamp)) {
+                        remindAdminTag = `<br><span class="remind-urgent-tag text-xs">提醒临近</span>`;
+                    } else {
+                        remindAdminTag = `<br><span class="remind-tag text-xs">已设${periodText}提醒</span>`;
+                    }
+                }
+
+                const tr = `
+                    <tr>
+                        <td>${checkBoxHtml}</td>
+                        <td>${item.id}</td>
+                        <td>${item.applyNo}</td>
+                        <td>${item.tmName}${remindAdminTag}</td>
+                        <td>${item.tmType || '未设置'}</td>
+                        <td>${logoHtml}</td>
+                        <td>${item.rightOwner}<br><small class="text-muted">创建者：${createByText}</small></td>
+                        <td>${item.regDate}</td>
+                        <td>${item.expireDate}</td>
+                        <td style="color: #fd7e14;">${item.extensionDate}</td>
+                        <td>${optButtons}</td>
+                    </tr>
+                `;
+                $tbody.append(tr);
+            });
+        }
+    </script>
+</body>
+</html>
